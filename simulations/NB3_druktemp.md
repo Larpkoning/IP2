@@ -32,6 +32,7 @@ Eerst roepen we de juiste pakketten van Python aan en bepalen we de waardes van 
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
+from scipy import constants as BINAS #hierdoor kan je sneller en nauwkeuriger constanten gebruiken (en de naam is gw leuk)
 
 BOX_SIZE_0 = 10                # Hoogte en lengte startvolume
 N = 40                         # Aantal deeltjes
@@ -223,7 +224,14 @@ Schrijf een functie die de temperatuur van het gas in onze simulatie bepaalt:
 ```python tags=["NB3_tempfun"]
 def temperature(particles) -> float:
     temp = 0.0 
-    ### YOUR CODE HERE ###
+    #aantal vrijheidsgraden is gelijk aan 2 aangezien we het over een 2D simulatie hebben hier.
+    f=freedeg=2
+    total_energy=0
+    k=BINAS.Boltzmann
+    for p in particles:
+        total_energy+=p.kin_energy
+    average_energy=total_energy/len(particles)
+    temp=(2*average_energy)/(f*k)
     return temp
 ```
 
@@ -246,14 +254,16 @@ create_particles(particles)
 for i in range(100):
     take_time_step(particles)
     # vastleggen van temperatuur per tijdstap
-    ### YOUR CODE HERE ###
+    temperatures[i]=temperature(particles)
 
 plt.figure()
-plt.xlabel('Time')
-plt.ylabel('Temperature')
+plt.title('Temperatuur-Tijd diagram')
+plt.xlabel('Tijdstap')
+plt.ylabel('Temperatuur')
 # plotten van tijd tegen temperatuur
-### YOUR CODE HERE ###
+plt.plot(times,temperatures,'r-', label='Temperatuur als functie van de tijdstap')
 plt.show()
+#als het goed is zou de temperatuur een horizontale lijn moeten zijn, bj elastische botsingen blijven totale energie en dus ook temperatuur gelijk
 ```
 
 <!-- #region tags=[] -->
@@ -265,6 +275,52 @@ In een vorige module heb je de vermenigvuldigingsfactoren en eenheden bij de con
 - Breid de berekening uit, zodat de eenheden kloppen bij het model dat we probeerden weer te geven.
 ```
 <!-- #endregion -->
+
+```python
+# lucht wordt hier benaderd als stikstof (N2), omdat lucht voor ongeveer 78% uit stikstof bestaat
+
+#berekende vermenigvuldigingsfactoren en eenheden uit NB2
+A_echt=2.540300312e-18 #oppervlak van gasmolecuul, dit is berekende 3D volume van gasmolecuul tot de macht 2/3, waardoor het het 2D oppervlak wordt, in m^2
+v_echt=4.172296005e2 #snelheid van gasmolecuul bij kamertemperatuur in 2D, in m/s
+m_echt=4.65e-26 #massa van molecuul stikstof, dit is ook gebruikt om v_echt te berekenen in NB2
+
+#omrekenen van simulatie naar echte waarden
+lengtefactor=np.sqrt(A_echt/(BOX_SIZE_0**2/N))
+snelheidsfactor=v_echt/V_0
+massafactor=m_echt/1.0
+tijdfactor=lengtefactor/snelheidsfactor
+
+```
+
+```python
+def temperature_si(particles) -> float:
+    """Temperatuur van het gas in Kelvin (K) na omrekenen naar SI eenheden"""
+    energiefactor = massafactor*snelheidsfactor**2
+    return temperature(particles)*energiefactor
+    
+```
+
+```python
+#verbeterde plot met beide assen nu in SI eenheden
+particles = []
+temperatures = np.zeros(100, dtype=float)
+times = np.linspace(1, 100, 100)
+tijd_echt=times*DT*tijdfactor
+
+create_particles(particles)
+for i in range(100):
+    take_time_step(particles)
+    # vastleggen van temperatuur per tijdstap
+    temperatures[i]=temperature_si(particles)
+
+plt.figure()
+plt.title('Temperatuur-Tijd diagram (nu in SI-eenheden)')
+plt.xlabel(r'Tijd $t$ $\mathrm{(s)}$')
+plt.ylabel(r'Temperatuur $T$ $\mathrm{(K)}$')
+# plotten van tijd tegen temperatuur
+plt.plot(tijd_echt,temperatures,'b-', label='Temperatuur als functie van de tijdstap')
+plt.show()
+```
 
 ## Druk
 
@@ -338,6 +394,9 @@ Maak nu een simulatie waarin je de druk als functie van de tijd toont gedurende 
 Je zal zien dat deze grafiek niet een mooie vlakke vorm zal hebben.
 Wat zou je als verklaring hiervoor geven?
 ```
+```{solution} ex-druktemp-4
+Druk ontstaat wanneer een deeltje met wand botst. Vaak botsen er geen deeltjes, dan is de druk 0. Wanneer er wel botsingen plaatsvinden ontstaat er een piek, maar omdat moeilijk te voorspellen is wanneer (en hoeveel) deeljtes botsen krijgt grafiek onregelmatige vorm. Het kleine aantal deeltjes ($40$) verergert deze grillen bovendien.
+```
 
 
 <!-- #endregion -->
@@ -347,16 +406,20 @@ particles = []
 pressures = np.zeros(100, dtype=float)
 times = np.linspace(1, 100, 100)
 
-### YOUR CODE HERE ###
+create_particles(particles)
+pressure = 0.0
+for i in range(100):
+    take_time_step(particles)
+    pressures[i]=pressure
 
 plt.figure()
+plt.title('Druk-Tijdstap Diagram')
 plt.xlabel('Time [step]')
 plt.ylabel('Pressure [a.u.]')
 
 plt.plot(times, pressures, '-r')
 
 plt.show()
-
 ```
 
 <!-- #region tags=[] -->
@@ -373,11 +436,37 @@ Probeer bovenstaande simulatie uit te voeren met 400 deeltjes, vergeet niet je v
 Klaar?
 Zet je initiële waarden weer terug.
 ```
+```{solution} ex-druktemp-5
+Hieronder is de simulatie uitgevoerd met de veranderde waarden voor het aantal deeltjes en het volume van de box. Onderaan de cel staan de oorspronkelijke beginwaarden, waardoor de volgende simulaties deze weer gebruiken. Als het volume niet zou worden vergroot, zouden de deeltjes niet meer zonder overlap in de box passen. Hierdoor zou het aantal botsingen en daarmee ook de druk enorm toenemen. Het resultaat is dan dat de simulatie geen realistisch gas meer laat zien, omdat deze overlap in werkelijkheid niet mogelijk is voor moleculen.
+```
 <!-- #endregion -->
 
 ```python tags=[]
-### YOUR CODE HERE ###
+#veranderde beginwaarden voor 400 deeltjes ipv 40, oppervlakte groeit ook omdat deeltjes anders niet in box passen 
+BOX_SIZE_0 = np.sqrt((100/40)*400) # zijden van vierkant zijn de wortel van oppevlakte per deeljte (originele oppervlakte van box was 100 voor 40 deeltjes) maal aantal deeltjes
+N=400
 
+#maken van simulatie
+particles = []
+pressures = np.zeros(100, dtype=float)
+times = np.linspace(1, 100, 100)
+
+create_particles(particles)
+pressure = 0.0
+for i in range(100):
+    take_time_step(particles)
+    pressures[i]=pressure
+
+plt.figure()
+plt.title('Druk-Tijdstap Diagram')
+plt.xlabel('Time [step]')
+plt.ylabel('Pressure [a.u.]')
+plt.plot(times, pressures, '-b')
+plt.show()
+
+#terugzetten van initiële waarden voor vervolgopdrachten
+BOX_SIZE_0=10
+N=40
 ```
 
 Een goedkoper alternatief bestaat uit het middelen van de druk over de tijd.
@@ -420,12 +509,24 @@ Kopieer nu je code voor de simulatie waarin je de druk als functie van de tijd h
 particles = []
 N_steps = 500 
 pressures = np.zeros(N_steps, dtype=float)
-
 times = np.linspace(1, N_steps, N_steps)
 
 create_particles(particles)
+pressure=0.0
+#mijn code voor simulatie
+for i in range(500):
+    take_time_step(particles)
+    pressures[i]=pressure
 
-### YOUR CODE HERE ###
+plt.figure()
+plt.title('Druk-Tijdstap Diagram')
+plt.xlabel('Time [step]')
+plt.ylabel('Pressure [a.u.]')
+
+plt.plot(times, pressures, '-g')
+
+plt.show()
+
 
 ```
 
@@ -437,7 +538,7 @@ We kunnen de gevonden druk nu wel uitdrukken in SI-eenheden met behulp van de vo
 ```
 
 ```{solution} ex-druktemp-7
-### YOUR CODE HERE ###
+De deeltjes hebben een radius van $0.3$ terwijl een ideaal gas uit punten (met radius $0$) bestaat. Hierdoor wordt de beschikbare ruimte $V$ kleiner. Er geldt dat $pV = NkT$, dus bij een kleinere ruimte is er (bij gelijke $N$ en $T$) een grotere druk $p$, wat het drukverschil verklaart tussen de simulatie en de theorie (10 bar). Dit is ook logisch te verklaren, want als er minder ruimte is, botsen deeltjes vaker tegen de wanden. Hierdoor ontstaat er een hogere druk.
 ```
 
 
@@ -449,7 +550,7 @@ Leg op basis van de vormen die je ziet en de bijbehorende wiskunde uit dat dit e
 ```
 
 ```{solution} ex-druktemp-8
-### YOUR CODE HERE ###
+Na een piek zonder nieuwe botsingen daalt de druk eerst snel en daarna steeds langzamer. Er geldt dan dat $P_n = (1-\alpha)^n P_0$, en omdat het aantal stappen $n$ in de exponent staat is dit exponentieel. Het is voortschrijdend, omdat bij elke tijdstap de druk opnieuw wordt berekend met de nieuwe en de vorige waarde, waardoor deze met de tijd mee schuift. Het is ook een gemiddelde, want de metingen krijgen samen een totaal gewicht van 1 (bij een oneindig lange reeks), waarbij oudere metingen steeds minder meetellen.
 ```
 
 
@@ -479,8 +580,42 @@ Controleer of je uitkomst overeenkomt met de theorie en verifieer hiermee de cod
 ```
 
 ```python
-### YOUR CODE HERE ###
+# berekenen van gemiddelde druk in simulatie
+def average_pressure(steps=5000):
+    global pressure
+    create_particles(particles)
+    pressure=0.0
+    pressures=np.zeros(steps)
+    for i in range(steps):
+        take_time_step(particles)
+        pressures[i]=pressure
+    return np.mean(pressures)
+p_sim=average_pressure()
+#benodige waarden voor druk berekenen
+m=1.0
+A=BOX_SIZE_0**2
+v2_gem=V_0**2 #deeltjes beginnen met V_0 en door elastische botsingen blijft gemiddelde gelijk
+#berekenen van theoretische druk
+p_theo=(m*N*v2_gem)/(2*A)
+#printen van waarden 
+print(f'De gemiddelde druk in de simulatie heeft een waarde van {p_sim:.3f}.')
+print(f'De gemiddelde theoretische druk heeft een waarde van {p_theo:.3f}.')
+
+#controleren of verschil tussen theorie en gesimuleerde druk veroorzaakt wordt doordat deeltjes geen puntmassa's zijn.
+RADIUS_INIT=RADIUS
+RADIUS=0.001 # deeltjes nu radius die bijna 0 is, als verschil inderdaad wordt veroorzaakt doordat deeltjes geen puntmassa zijn zou nu simulatie druk richting theorethische druk moeten gaan
+p_kleine_rad=average_pressure()
+# terugzetten van initiële waarden
+RADIUS=RADIUS_INIT
+create_particles(particles)
+#printen van simulatie druk bij radius richting 0
+print(f'De gemiddelde druk in de simulatie wanneer radius van de deeltjes richting 0 gaat is {p_kleine_rad:.3f}.')
 ```
+
+```{solution} ex-druktemp9a
+De druk in de simulatie is hoger dan de theoretische druk. Wanneer de radius van de deeltjes bijna 0 is, komt de druk van de simulatie nagenoeg overeen met de theorie. Hieruit blijkt dat het verschil wordt veroorzaakt doordat de deeltjes geen puntmassa's zijn, en dat de code de druk goed berekent.
+```
+
 
 In [de formule voor de tweedimensionale druk](2d_pressure) kan je de structuur van de ideale gaswet herkennen. 
 
@@ -492,8 +627,18 @@ Herleid dezelfde formule af voor het driedimensionale geval. Laat zien welke rel
 
 
 ```{solution} ex-druktemp9b
-Geef hier de relatie tussen de constanten...
-### YOUR CODE HERE ###
+$\langle P\rangle=\sum_{i=1}^{N}{\frac{2mv_{x,i}}{l^2\Delta t}}=\sum_{i=1}^{N}{\frac{2mv_{x,i}}{l^2(2l/v_{x,i})}}={\frac{m}{l^3}}\sum_{i=1}^{N}v_{x,i}^2={\frac{mN}{V}}\langle v_x^2\rangle\\
+\langle v_x^2\rangle=\langle v_y^2\rangle=\langle v_z^2\rangle={\frac{1}{3}}\langle v^2\rangle\\
+\langle P\rangle={\frac{mN}{V}}{\frac{\langle v^2\rangle}{3}}\\
+{\frac{1}{2}}m\langle v^2\rangle={\frac{3}{2}}k_BT\\
+m\langle v^2\rangle=3k_BT\\
+\langle P\rangle V={\frac{1}{3}}Nm\langle v^2\rangle=Nk_BT\\
+\langle P\rangle V=nRT\\
+nRT=Nk_BT\\
+N=nN_A\\
+nRT=nN_Ak_BT\\
+R=N_Ak_B\\
+R=6.02214076*10^{23}\mathrm{mol^{-1}}*1.380649*10^{-23}\mathrm{JK^{-1}}\approx 8.314\mathrm{JK^{-1}mol^{-1}}$
 ```
 
 
