@@ -165,7 +165,11 @@ Maak een alternatieve vorm van de functie `create_particles` die alle deeltjes e
 def create_uniform_particles(particles):
     """ Leegmaken en opnieuw aanmaken van deeltjes met uniforme snelheid in lijst """
     particles.clear()
-    ### YOUR CODE HERE ###
+    for i in range(N):
+        vx = 0
+        vy = V_0       
+        pos = np.random.uniform(-BOX_SIZE_0/2 + RADIUS, BOX_SIZE_0/2 - RADIUS, 2)
+        particles.append(ParticleClass(m=1.0, v=[vx, vy], r=pos, R=RADIUS))
 ```
 
 
@@ -176,9 +180,35 @@ Creëer `N` deeltjes met deze functie en plot hiervan de kinetische energie in d
 
 ```python tags=["NB4_numsteps"]
 # Jouw antwoord
+def calculate_num_steps():
+    return int(2 * BOX_SIZE_0 / (V_0 * DT))
+num_steps = calculate_num_steps()
+# particles aanmaken
+particles = []
+create_uniform_particles(particles)
 
-#def calculate_num_steps():
-#    return ...
+# energielijsten aanmaken in de verschillende richtingen
+energy_x = []
+energy_y = []
+# lijsten vullen
+for i in range(num_steps):
+    take_time_step(particles)
+    total_x = 0
+    total_y = 0
+    for p in particles:
+        total_x += 1/2*p.m*p.v[0]**2
+        total_y += 1/2*p.m*p.v[1]**2
+    energy_x.append(total_x)
+    energy_y.append(total_y)
+
+# plot
+plt.figure()
+plt.plot(range(num_steps),energy_x,'b-',label='$K$ in $x$-richting')
+plt.plot(range(num_steps),energy_y,'r-',label='$K$ in $y$-richting')
+plt.legend()
+plt.xlabel('time steps')
+plt.ylabel('$K$')
+plt.show()
 
 ### YOUR CODE HERE ###
 ```
