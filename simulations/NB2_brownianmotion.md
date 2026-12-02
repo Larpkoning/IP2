@@ -48,7 +48,7 @@ Als model gaan we uit van een deel van het volume van een fietsband die onder ee
 ```
 
 ```{solution} ex-recap-1
-### YOUR CODE HERE ###
+$pV=nRT \implies \frac{V}{n}=\frac{RT}{p}=\frac{1.38 \cdot 10^{-23} \cdot 293}{1.0 \cdot 10^6}=4 \cdot 10^{-27}\; \mathrm{m}^3 \implies V^{\frac{1}{3}}=1.6 \cdot 10^{-9}\; \mathrm{m}=1.6\; \mathrm{nm}$
 ```
 
 De simulatie die we gaan maken bevat maar twee dimensies. We kunnen het oppervlak per deeltje in deze simulatie daarom kiezen als het zojuist berekende $V_\text{molecuul}^{2/3}$.
@@ -68,7 +68,10 @@ Ook deze heb je hierna nodig.
 ```
 
 ```{solution} ex-recap-2
-### YOUR CODE HERE ###
+$m = 28 \cdot 1{,}66\cdot10^{-27} \approx 4{,}65\cdot10^{-26}\,\mathrm{kg}\\$
+$\frac{1}{2}mv^2=k_bT \implies v=\sqrt{\frac{2k_bT}{m}}= \sqrt{\frac{2 \cdot 1{,}38\cdot10^{-23} \cdot 293}{4{,}65\cdot10^{-26}}}
+= \sqrt{1{,}74\cdot10^{5}}
+\approx 4\cdot10^{2}\,\mathrm{m/s}$
 ```
 
 ```{exercise} Radius
@@ -77,7 +80,7 @@ In de python cell hieronder staan enkele waarden gegeven. Het aantal deeltjes $N
 ```
 
 ```{solution} ex-recap-3
-### YOUR CODE HERE ###
+Uhm er wordt niks van me gevraagd
 ```
 
 ```{exercise} DT
@@ -88,11 +91,12 @@ Bekijk de waarde van `DT`. Hoe zorgt deze waaarde ervoor dat het onwaarschijnlij
 Onze simulatie modelleert dus een klein systeem zonder rekening te houden met de kracht tussen de luchtmoleculen. Je zult zien dat we toch al behoorlijk wat van de processor vragen om deze berekeningen te doen. Om een meer realistische modelsimulatie te maken is daarom een serieuze uitdaging, die veel wiskunde en programmeerervaring vraagt. Op dit ogenblik wordt dit bijvoorbeeld gevraagd bij een van de eerste opdrachten van het vak 'Computational Physics' van de master Applied Physics. 
 
 ```python tags=["NB2_init"] editable=true slideshow={"slide_type": ""}
-BOX_SIZE_0 = 10                # Hoogte en lengte startvolume
-N = 40                         # Aantal deeltjes
-V_0 = 1                        # Startsnelheid van deeltjes
-RADIUS = 0.3                   # Straal van moleculen
-DT = 0.1 * RADIUS / V_0        # Tijdstap om geen botsing te missen
+BOX_SIZE_0 = 10                # Hoogte en lengte startvolume [nm]
+N = 40                         # Aantal deeltjes [-] (dimensieloos)
+V_0 = 1                        # Startsnelheid van deeltjes [m/s]
+RADIUS = 0.3                   # Straal van moleculen [nm]
+DT = 0.1 * RADIUS / V_0        # Tijdstap om geen botsing te missen [s]
+# het zorgt ervoor dat de afstand tussen moleculen wordt gemeten in tijdsintervallen van maximaal 0.1 keer de radius. Daarom is het onmogelijk om een botsing te missen.
 ```
 
 ### Particle class
@@ -183,8 +187,7 @@ Leg uit dat d.m.v. onderstaande code de deeltjes allemaal dezelfde snelheid hebb
 ```
 
 ```{solution} ex-recap-5
-Jouw antwoord hier...
-### YOUR CODE HERE ###
+vx en vy zijn zo gedefinieerd dat de lengte van de snelheidsvector van de deeltjes altijd gelijk is aan V_0 (aan het begin van de simulatie) maar dat de richtingen van deze vectoren in allerlei verschillende richtingen kunnen staan. De positie van de deeltjes wordt bepaald door een np.random.uniform functie, dus de deeltjes zijn uniform verdeeld.
 ```
 
 ```python tags=["NB2_init"] editable=true slideshow={"slide_type": ""}
@@ -196,6 +199,7 @@ def create_particles(particles):
         vy = np.random.choice([-1, 1]) * np.sqrt(V_0**2 - vx**2)        
         pos = np.random.uniform(-BOX_SIZE_0/2 + RADIUS, BOX_SIZE_0/2 - RADIUS, 2)
         particles.append(ParticleClass(m=1.0, v=[vx, vy], r=pos, R=RADIUS))
+
 ```
 
 #### Controleren op onderlinge botsingen
@@ -209,8 +213,7 @@ Leg uit hoe er in onderstaande code wordt voorkomen dat de botsing tussen twee d
 ```
 
 ```{solution} ex-recap-6
-Jouw antwoord hier...
-### YOUR CODE HERE ###
+j is (per definitie) groter dan i. Elk paar deeltjes wordt daarom maare 1 keer behandeld.
 ```
 
 ```python editable=true slideshow={"slide_type": ""} tags=["NB2_init"]
@@ -253,6 +256,9 @@ def take_time_step(particles):
 Zoals aangegeven, kunnen we een animatie maken van de positie en snelheid als functie van de tijd, maar we kunnen ook het eindresultaat tonen en interpreteren:
 
 ```python
+import numpy as np
+import matplotlib.pyplot as plt
+
 particles = []
 create_particles(particles)
 for i in range(100):
@@ -318,11 +324,26 @@ energy_tot = []
 create_particles(particles)
 for i in range(100):
     take_time_step(particles)
-    # voeg de som van de kinetische energie in deze stap toe aan energy_tot 
-    ### YOUR CODE HERE ###
+    energy = 0
+    for p in particles:
+        energy += p.kin_energy
+    energy_tot.append(energy)
+    
+energy_tot = np.array(energy_tot)
+print(energy_tot)
 
 # plot de figuur van de kinetische energie als functie van de tijd. 
-### YOUR CODE HERE ###
+plt.figure()
+plt.plot(range(len(energy_tot)),energy_tot,'k.',label='kinetic energy')
+plt.xlabel('tijdstap')
+plt.ylabel('$K_{total}$')
+plt.show()
+
+plt.figure()
+plt.plot(energy_tot-energy_tot[0],'k.')
+plt.xlabel('tijdstap')
+plt.ylabel('$K_{total} - K_{0}$')
+plt.show()
 ```
 
 ```{exercise} 
@@ -331,8 +352,7 @@ Als je heel nauwkeurig naar de waarde voor de totale kinetische energie kijkt, d
 ```
 
 ```{solution} ex-recap-8
-Jouw antwoord hier...
-### YOUR CODE HERE ###
+De deviaties zijn in de orden van $10^{-15} \; \mathrm{J}$. Het is vermoedelijk het gevolg van afrondingen door python.
 ```
 
 
@@ -520,7 +540,7 @@ Voeg voor deze regel goede metadata toe.
 ```
 
 ```{solution} ex-brownian-1
-### YOUR CODE HERE ###
+Er wordt een stilstaand rood (ipv blauw) deeltje gemaakt op (0,0)
 ```
 
 
@@ -544,8 +564,8 @@ plt.ylim(-Box_length_0,Box_length_0)
 for particle, particle_object in enumerate(particles):
     plt.plot(particle_object.r[0],particle_object.r[1],color=particle_object.c,marker='.')
     # plt.arrow(particle_object.r[0],particle_object.r[1], 
-    #           particle_object.v[0],particle_object.v[1], 
-    #           head_width=0.05, head_length=0.1, color='red')
+               # particle_object.v[0],particle_object.v[1], 
+               # head_width=0.05, head_length=0.1, color='red')
 plt.show()
 
 ```
@@ -716,7 +736,7 @@ HTML(ani.to_jshtml())
 # )
 
 # ani.save("deeltjes_hd.mp4", writer=writer, dpi=200)
-ani.save("deeltjes.gif", writer="pillow", fps=20)
+# ani.save("deeltjes.gif", writer="pillow", fps=20)
 ```
 
 ```{exercise} Brownian motion in beeld
