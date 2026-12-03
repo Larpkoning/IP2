@@ -165,7 +165,11 @@ Maak een alternatieve vorm van de functie `create_particles` die alle deeltjes e
 def create_uniform_particles(particles):
     """ Leegmaken en opnieuw aanmaken van deeltjes met uniforme snelheid in lijst """
     particles.clear()
-    ### YOUR CODE HERE ###
+    for i in range(N):
+        vx = 0
+        vy = V_0       
+        pos = np.random.uniform(-BOX_SIZE_0/2 + RADIUS, BOX_SIZE_0/2 - RADIUS, 2)
+        particles.append(ParticleClass(m=1.0, v=[vx, vy], r=pos, R=RADIUS))
 ```
 
 
@@ -176,9 +180,35 @@ Creëer `N` deeltjes met deze functie en plot hiervan de kinetische energie in d
 
 ```python tags=["NB4_numsteps"]
 # Jouw antwoord
+def calculate_num_steps():
+    return int(2 * BOX_SIZE_0 / (V_0 * DT))
+num_steps = calculate_num_steps()
+# particles aanmaken
+particles = []
+create_uniform_particles(particles)
 
-#def calculate_num_steps():
-#    return ...
+# energielijsten aanmaken in de verschillende richtingen
+energy_x = []
+energy_y = []
+# lijsten vullen
+for i in range(num_steps):
+    take_time_step(particles)
+    total_x = 0
+    total_y = 0
+    for p in particles:
+        total_x += 1/2*p.m*p.v[0]**2
+        total_y += 1/2*p.m*p.v[1]**2
+    energy_x.append(total_x)
+    energy_y.append(total_y)
+
+# plot
+plt.figure()
+plt.plot(range(num_steps),energy_x,'b-',label='$K$ in $x$-richting')
+plt.plot(range(num_steps),energy_y,'r-',label='$K$ in $y$-richting')
+plt.legend()
+plt.xlabel('time steps')
+plt.ylabel('$K$')
+plt.show()
 
 ### YOUR CODE HERE ###
 ```
@@ -196,6 +226,7 @@ Om de snelheidsverdeling van de deeltjes te bepalen kan je gebruik maken van de 
 <!-- #endregion -->
 
 ```python
+num_steps = 100
 particles = []
 
 create_uniform_particles(particles)
@@ -368,16 +399,34 @@ for i in range(5000):
         tot_counts += partial_counts
 
 norm_counts = tot_counts / 20
+v_centers = (bins[:-1]+bins[1:])/2
 
 def maxwell2d(v,a):
-### YOUR CODE HERE ###
+    return a*v*np.exp(-a/2*v**2)
+
+val, cov = curve_fit(maxwell2d, v_centers, norm_counts)
+
+plt.stairs(norm_counts,bins,fill='True',label='simulation')
+v_fit = np.linspace(0, 3*V_0, 500)
+plt.plot(v_fit,maxwell2d(v_fit,*val),'r-',label='fit')
+plt.show()
+
+m = 1.0
+k = 1.0 # simulatie waarde
+kT = m/val[0]
+T = kT/k
+print(f'De gevonden T is {T:.2f} in simulatie eenheden')
 ```
 
 ```{exercise}
 :label: ex-boltzmann-4
 Controleer of de temperatuur van de verdeling klopt met je verwachting en overeenkomt met de constanten die je bovenaan hebt gekozen. Daarna kun je de opdracht pushen naar GitHub en een merge doen. Ga je voor excellent? Doe dan eerst onderstaande opdracht.
 ```
+```{solution} ex-boltzmann-4
+Elk deeltje begint met snelheid $V_0$ en heeft dan dus kinetische energie $\frac{1}{2}mV_0^2$. Na alle botsingen is de totale energie behouden en is de gemiddelde energie per deeltje ook nog gelijk. In 2D heeft elk deeltje energie $kT$. Daaruit volgt dat $E=kT=\frac{1}{2}mV_0^2$. Hieruit volgt dat de verwachte $T=\frac{mV_0^2}{2k}=\frac{1*1^2}{2*1}=0.5$ met de simulatiewaarden. Dit komt overeen met de uitkomst van de simulatie van opdracht 3, die ook 0.5 nadert.
 
+Note dat in zowel de simulatie als de berekening voor $T$ de waarde $k=1.0$ is gebruikt, wat niet de werkelijke waarde van $k$ is. Dit maakt voor het vergelijken van de waardes in dit geval echter niet uit, omdat het in beide gevallen hetzelfde wordt gebruikt en dezelfde waardes geeft.
+```
 
 ```{exercise} 🌶 Uitbreiding
 :label: ex-boltzmann-5
